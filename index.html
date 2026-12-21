@@ -59,15 +59,15 @@
     </div>
 
     <div class="flex items-center gap-2">
-      <button id="toggleSoundBtn" title="Som ligado/desligado"
+      <button id="toggleSoundBtn" type="button" title="Som ligado/desligado"
         class="w-10 h-10 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 flex items-center justify-center text-gray-200 transition">
         🔊
       </button>
-      <button id="resetBtn" title="Reiniciar sorteio"
+      <button id="resetBtn" type="button" title="Reiniciar sorteio"
         class="w-10 h-10 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 flex items-center justify-center text-gray-200 transition">
         ↻
       </button>
-      <button id="openListBtn" title="Editar participantes"
+      <button id="openListBtn" type="button" title="Editar participantes"
         class="w-10 h-10 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 flex items-center justify-center text-gray-200 transition">
         ≡
       </button>
@@ -77,7 +77,7 @@
   <!-- Área principal -->
   <main class="w-full max-w-xl flex flex-col items-center my-5 gap-5">
 
-    <!-- Placar ao vivo (sem modal bloqueante) -->
+    <!-- Placar ao vivo -->
     <div id="liveWinnerBanner" class="w-full bg-gradient-to-r from-amber-500/15 via-fuchsia-500/15 to-indigo-500/15 border border-amber-300/30 rounded-2xl px-4 py-3 flex items-center justify-between winner-glow">
       <div class="flex flex-col">
         <span class="text-[10px] font-bold uppercase tracking-[0.2em] text-amber-300/90">No telão</span>
@@ -89,7 +89,7 @@
     <!-- Roleta com aro de palco -->
     <div class="relative flex items-center justify-center p-2.5 rounded-full ring-leds">
       <!-- Ponteiro com recuo -->
-      <div id="pointerEl" class="absolute -top-5 z-20 pointer-bounce">
+      <div id="pointerEl" class="absolute -top-5 z-30 pointer-bounce pointer-events-none">
         <svg width="46" height="58" viewBox="0 0 46 58">
           <path d="M23 55 L4 14 A19 19 0 1 1 42 14 Z" fill="#f43f5e" stroke="#fffbeb" stroke-width="3.2"/>
           <circle cx="23" cy="20" r="6.5" fill="#fef3c7"/>
@@ -97,20 +97,21 @@
       </div>
 
       <canvas id="wheelCanvas" width="380" height="380"
-        class="w-[304px] h-[304px] sm:w-[366px] sm:h-[366px] rounded-full bg-[#0b0d17]"></canvas>
+        class="relative z-10 w-[304px] h-[304px] sm:w-[366px] sm:h-[366px] rounded-full bg-[#0b0d17]"></canvas>
 
-      <!-- Confetes locais -->
+      <!-- Confetes locais (sempre abaixo do botão central) -->
       <canvas id="confettiCanvas" width="380" height="380"
-        class="pointer-events-none absolute inset-0 m-auto w-[304px] h-[304px] sm:w-[366px] sm:h-[366px] rounded-full"></canvas>
+        class="pointer-events-none absolute inset-0 m-auto z-20 w-[304px] h-[304px] sm:w-[366px] sm:h-[366px] rounded-full"></canvas>
 
-      <button id="centerSpinBtn" title="Iniciar / Pausar maratona"
-        class="absolute z-10 w-16 h-16 rounded-full bg-[#0c1021]/95 hover:bg-[#171d38] text-amber-300 font-black text-lg border-2 border-amber-300/50 shadow-2xl transition active:scale-95 flex items-center justify-center">
+      <button id="centerSpinBtn" type="button" title="Iniciar / Pausar maratona"
+        class="relative z-30 -ml-[195px] sm:-ml-[226px] w-16 h-16 rounded-full bg-[#0c1021]/95 hover:bg-[#171d38] text-amber-300 font-black text-lg border-2 border-amber-300/50 shadow-2xl transition active:scale-95 flex items-center justify-center shrink-0">
         ▶
       </button>
+      <span class="w-[131px] sm:w-[162px] pointer-events-none"></span>
     </div>
 
     <!-- Botão principal -->
-    <button id="spinBtn"
+    <button id="spinBtn" type="button"
       class="w-full py-4 rounded-2xl bg-gradient-to-r from-amber-500 via-rose-500 to-violet-600 hover:brightness-110 text-white font-extrabold text-base sm:text-lg tracking-wide shadow-lg shadow-rose-950/50 transition active:scale-[0.99] disabled:opacity-50">
       ✦ Iniciar Maratona
     </button>
@@ -139,7 +140,7 @@
   <!-- Rodapé discreto -->
   <footer class="w-full max-w-xl flex items-center justify-between text-xs text-slate-500 px-1">
     <span>Para ao concluir o último</span>
-    <button id="helpBtn" class="w-6 h-6 rounded-full border border-white/15 text-slate-400 hover:text-white flex items-center justify-center">
+    <button id="helpBtn" type="button" class="w-6 h-6 rounded-full border border-white/15 text-slate-400 hover:text-white flex items-center justify-center">
       ?
     </button>
   </footer>
@@ -149,12 +150,12 @@
     <div class="pop-in w-full max-w-md bg-[#151a30] border border-white/15 rounded-3xl p-5 shadow-2xl flex flex-col gap-4">
       <div class="flex items-center justify-between">
         <h3 class="text-lg font-bold text-white">Lista de Participantes</h3>
-        <button id="closeListBtn" class="text-gray-400 hover:text-white text-xl leading-none">✕</button>
+        <button id="closeListBtn" type="button" class="text-gray-400 hover:text-white text-xl leading-none">✕</button>
       </div>
       <textarea id="namesTextarea" rows="12"
         class="w-full rounded-xl bg-[#0c0f1d] border border-white/15 p-3 text-sm text-gray-100 focus:outline-none focus:border-amber-400"></textarea>
       <div class="flex gap-2">
-        <button id="saveNamesBtn"
+        <button id="saveNamesBtn" type="button"
           class="flex-1 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm transition">
           Salvar e Aplicar
         </button>
@@ -167,7 +168,7 @@
     <div class="pop-in w-full max-w-sm bg-[#151a30] border border-white/15 rounded-3xl p-5 shadow-2xl text-sm text-gray-300 space-y-2">
       <div class="flex items-center justify-between mb-1">
         <h3 class="text-base font-bold text-white">Atalhos</h3>
-        <button id="closeHelpBtn" class="text-gray-400 hover:text-white text-lg">✕</button>
+        <button id="closeHelpBtn" type="button" class="text-gray-400 hover:text-white text-lg">✕</button>
       </div>
       <p><code class="text-amber-300">Nome,1</code> — 1º lugar (e assim por diante)</p>
       <p><code class="text-amber-300">Nome,</code> — próximo giro</p>
@@ -176,10 +177,6 @@
   </div>
 
   <script>
-    // Ordem atual:
-    // 1. Marcelo, 2. David, 3. Valéria, 4. Ariadna, 5. Marlene, 6. Grazielle,
-    // 7. Rafaela, 8. Fátima, 9. Glayce, 10. Patrícia, 11. Geraldo, 12. Lucas,
-    // 13. Rafaela, 14. Davila, 15. Ariadna
     const DEFAULT_RAW_LIST = [
       "Fátima,8",
       "Marcelo,1",
@@ -428,13 +425,14 @@
       return nonLast[Math.floor(Math.random() * nonLast.length)].idx;
     }
 
-    async function playTick() {
-      if (!soundEnabled) return;
+    function playTick() {
+      if (!soundEnabled || typeof Tone === "undefined") return;
       try {
-        if (!audioReady) {
-          await Tone.start();
-          audioReady = true;
+        if (!audioReady && Tone.context.state !== "running") {
+          Tone.start().then(() => { audioReady = true; }).catch(() => {});
+          return;
         }
+        audioReady = true;
         const synth = new Tone.MembraneSynth({
           pitchDecay: 0.01,
           octaves: 2,
@@ -539,4 +537,85 @@
     }
 
     function toggleAutoSpin() {
-      if (auto
+      if (soundEnabled && typeof Tone !== "undefined" && Tone.context.state !== "running") {
+        Tone.start().then(() => { audioReady = true; }).catch(() => {});
+      }
+
+      if (autoModeActive) {
+        stopAutoMode("Maratona pausada");
+        return;
+      }
+      if (activeEntries.length === 0 || isSpinning) return;
+
+      autoModeActive = true;
+      updateControls();
+      runAutoLoop();
+    }
+
+    function renderHistory() {
+      historyList.innerHTML = "";
+      if (history.length === 0) {
+        historyList.innerHTML = '<span id="emptyHistoryText">Nenhum nome revelado ainda.</span>';
+        return;
+      }
+      history.forEach((name, idx) => {
+        const chip = document.createElement("span");
+        const isLatest = idx === history.length - 1;
+        chip.className = isLatest
+          ? "px-3 py-1 rounded-full bg-amber-400/20 text-amber-200 text-xs font-bold border border-amber-300/40"
+          : "px-3 py-1 rounded-full bg-white/10 text-white text-xs font-medium border border-white/10";
+        chip.textContent = `${idx + 1}º ${name}`;
+        historyList.appendChild(chip);
+      });
+    }
+
+    document.getElementById("openListBtn").addEventListener("click", () => {
+      const modal = document.getElementById("listModal");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    });
+
+    document.getElementById("closeListBtn").addEventListener("click", () => {
+      const modal = document.getElementById("listModal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    });
+
+    document.getElementById("saveNamesBtn").addEventListener("click", () => {
+      loadList(namesTextarea.value);
+      const modal = document.getElementById("listModal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    });
+
+    document.getElementById("helpBtn").addEventListener("click", () => {
+      const modal = document.getElementById("helpModal");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    });
+
+    document.getElementById("closeHelpBtn").addEventListener("click", () => {
+      const modal = document.getElementById("helpModal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    });
+
+    document.getElementById("resetBtn").addEventListener("click", () => {
+      loadList(namesTextarea.value || DEFAULT_RAW_LIST);
+    });
+
+    document.getElementById("toggleSoundBtn").addEventListener("click", (e) => {
+      soundEnabled = !soundEnabled;
+      e.currentTarget.textContent = soundEnabled ? "🔊" : "🔇";
+      if (soundEnabled && typeof Tone !== "undefined") {
+        Tone.start().then(() => { audioReady = true; }).catch(() => {});
+      }
+    });
+
+    spinBtn.addEventListener("click", toggleAutoSpin);
+    centerSpinBtn.addEventListener("click", toggleAutoSpin);
+
+    loadList(DEFAULT_RAW_LIST);
+  </script>
+</body>
+</html>
