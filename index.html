@@ -3,40 +3,59 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Roleta de Sorteio de Nomes</title>
+  <title>Maratona da Roleta</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
   <style>
     body {
       font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background-color: #0b0d17;
-      color: #f3f4f6;
+      background:
+        radial-gradient(circle at 50% 0%, rgba(168, 85, 247, 0.22), transparent 55%),
+        radial-gradient(circle at 85% 25%, rgba(14, 165, 233, 0.14), transparent 45%),
+        #070913;
+      color: #f8fafc;
       overflow-x: hidden;
     }
-    .pointer-shadow {
-      filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.55));
+    .ring-leds {
+      background: conic-gradient(
+        from 0deg,
+        #f59e0b, #ec4899, #8b5cf6, #06b6d4, #22c55e, #f59e0b
+      );
+      box-shadow: 0 0 38px rgba(139, 92, 246, 0.35), 0 24px 60px rgba(0, 0, 0, 0.75);
     }
-    .wheel-shadow {
-      box-shadow: 0 0 0 8px rgba(99, 102, 241, 0.2), 0 20px 50px rgba(0, 0, 0, 0.7);
+    .pointer-bounce {
+      transform-origin: 50% 10px;
+      transition: transform 60ms ease-out;
+      filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.65));
     }
     @keyframes popIn {
-      0% { transform: scale(0.85); opacity: 0; }
+      0% { transform: scale(0.88); opacity: 0; }
       100% { transform: scale(1); opacity: 1; }
     }
     .pop-in {
-      animation: popIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      animation: popIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.35); }
+      50% { box-shadow: 0 0 28px 4px rgba(245, 158, 11, 0.22); }
+    }
+    .winner-glow {
+      animation: pulseGlow 1.4s ease-in-out infinite;
     }
   </style>
 </head>
 <body class="min-h-screen flex flex-col items-center justify-between p-4 sm:p-6">
 
   <!-- Cabeçalho -->
-  <header class="w-full max-w-2xl flex items-center justify-between bg-[#13172a] border border-white/10 rounded-2xl px-4 py-3 shadow-lg">
+  <header class="w-full max-w-xl flex items-center justify-between bg-white/[0.04] backdrop-blur-md border border-white/10 rounded-2xl px-4 py-3">
     <div class="flex items-center gap-3">
-      <div class="w-9 h-9 rounded-xl bg-indigo-600/30 border border-indigo-400/40 flex items-center justify-center text-indigo-300 text-lg">
-        ☀
+      <div class="w-9 h-9 rounded-xl bg-amber-400/15 border border-amber-300/40 flex items-center justify-center text-amber-300 text-base">
+        ✦
       </div>
-      <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white">Roleta de Sorteio</h1>
+      <div>
+        <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white leading-tight">Maratona da Roleta</h1>
+        <p id="statusText" class="text-[11px] text-slate-400">Modo contínuo até o último nome</p>
+      </div>
     </div>
 
     <div class="flex items-center gap-2">
@@ -57,62 +76,70 @@
 
   <!-- Área principal -->
   <main class="w-full max-w-xl flex flex-col items-center my-5 gap-5">
-    <!-- Roleta -->
-    <div class="relative flex items-center justify-center">
-      <!-- Ponteiro superior -->
-      <div class="absolute -top-4 z-20 pointer-shadow">
-        <svg width="44" height="54" viewBox="0 0 44 54">
-          <path d="M22 52 L4 12 A18 18 0 1 1 40 12 Z" fill="#ef4444" stroke="#ffffff" stroke-width="3"/>
-          <circle cx="22" cy="18" r="6" fill="#ffffff"/>
+
+    <!-- Placar ao vivo (sem modal bloqueante) -->
+    <div id="liveWinnerBanner" class="w-full bg-gradient-to-r from-amber-500/15 via-fuchsia-500/15 to-indigo-500/15 border border-amber-300/30 rounded-2xl px-4 py-3 flex items-center justify-between winner-glow">
+      <div class="flex flex-col">
+        <span class="text-[10px] font-bold uppercase tracking-[0.2em] text-amber-300/90">No telão</span>
+        <span id="liveSubtitle" class="text-xs text-slate-300">Aguardando largada</span>
+      </div>
+      <span id="liveWinnerName" class="text-xl sm:text-2xl font-black text-white tracking-tight">—</span>
+    </div>
+
+    <!-- Roleta com aro de palco -->
+    <div class="relative flex items-center justify-center p-2.5 rounded-full ring-leds">
+      <!-- Ponteiro com recuo -->
+      <div id="pointerEl" class="absolute -top-5 z-20 pointer-bounce">
+        <svg width="46" height="58" viewBox="0 0 46 58">
+          <path d="M23 55 L4 14 A19 19 0 1 1 42 14 Z" fill="#f43f5e" stroke="#fffbeb" stroke-width="3.2"/>
+          <circle cx="23" cy="20" r="6.5" fill="#fef3c7"/>
         </svg>
       </div>
 
       <canvas id="wheelCanvas" width="380" height="380"
-        class="w-[310px] h-[310px] sm:w-[370px] sm:h-[370px] rounded-full wheel-shadow"></canvas>
+        class="w-[304px] h-[304px] sm:w-[366px] sm:h-[366px] rounded-full bg-[#0b0d17]"></canvas>
 
-      <button id="centerSpinBtn"
-        class="absolute z-10 w-20 h-20 rounded-full bg-[#181c30] hover:bg-[#222844] text-white font-bold text-sm tracking-wider border-4 border-white/20 shadow-xl transition active:scale-95">
-        AUTO
+      <!-- Confetes locais -->
+      <canvas id="confettiCanvas" width="380" height="380"
+        class="pointer-events-none absolute inset-0 m-auto w-[304px] h-[304px] sm:w-[366px] sm:h-[366px] rounded-full"></canvas>
+
+      <button id="centerSpinBtn" title="Iniciar / Pausar maratona"
+        class="absolute z-10 w-16 h-16 rounded-full bg-[#0c1021]/95 hover:bg-[#171d38] text-amber-300 font-black text-lg border-2 border-amber-300/50 shadow-2xl transition active:scale-95 flex items-center justify-center">
+        ▶
       </button>
     </div>
 
     <!-- Botão principal -->
     <button id="spinBtn"
-      class="w-full py-4 rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-semibold text-lg shadow-lg shadow-indigo-900/40 transition active:scale-[0.99] disabled:opacity-50">
-      ▶ Sorteio Automático
+      class="w-full py-4 rounded-2xl bg-gradient-to-r from-amber-500 via-rose-500 to-violet-600 hover:brightness-110 text-white font-extrabold text-base sm:text-lg tracking-wide shadow-lg shadow-rose-950/50 transition active:scale-[0.99] disabled:opacity-50">
+      ✦ Iniciar Maratona
     </button>
 
-    <!-- Destaque do último sorteado (sem travar a tela) -->
-    <div id="liveWinnerBanner" class="w-full bg-[#181e38] border border-indigo-400/40 rounded-2xl px-4 py-3 flex items-center justify-between">
-      <span class="text-xs uppercase tracking-widest text-indigo-300">Último sorteado</span>
-      <span id="liveWinnerName" class="text-xl font-extrabold text-white">—</span>
-    </div>
-
     <!-- Opção de remover -->
-    <label class="w-full flex items-center gap-3 bg-[#13172a] border border-white/10 rounded-xl px-4 py-3 cursor-pointer select-none">
+    <label class="w-full flex items-center gap-3 bg-white/[0.04] border border-white/10 rounded-xl px-4 py-3 cursor-pointer select-none">
       <input id="removeWinnerCheckbox" type="checkbox" checked
-        class="w-5 h-5 rounded accent-indigo-500 cursor-pointer" />
-      <span class="text-sm sm:text-base text-gray-200">Remover nome sorteado após cada rodada</span>
+        class="w-5 h-5 rounded accent-amber-400 cursor-pointer" />
+      <span class="text-sm sm:text-base text-slate-200">Eliminar cada nome ao sair</span>
     </label>
 
-    <!-- Histórico -->
-    <section class="w-full bg-[#13172a] border border-white/10 rounded-2xl p-4">
+    <!-- Placar / Ordem de saída -->
+    <section class="w-full bg-white/[0.04] border border-white/10 rounded-2xl p-4">
       <div class="flex items-center justify-between mb-3">
-        <h2 class="text-sm font-semibold text-gray-300 uppercase tracking-wider">Histórico de Sorteios</h2>
-        <span id="remainingBadge" class="text-xs px-2.5 py-1 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-400/30">
-          15 restantes
+        <h2 class="text-xs font-bold text-slate-300 uppercase tracking-[0.16em]">Ordem Revelada</h2>
+        <span id="remainingBadge" class="text-xs px-2.5 py-1 rounded-full bg-amber-400/15 text-amber-200 border border-amber-300/30 font-semibold">
+          15 na pista
         </span>
       </div>
-      <div id="historyList" class="flex flex-wrap gap-2 min-h-[36px] text-sm text-gray-400">
-        <span id="emptyHistoryText">Nenhum sorteio realizado ainda.</span>
+      <div id="historyList" class="flex flex-wrap gap-2 min-h-[36px] text-sm text-slate-400">
+        <span id="emptyHistoryText">Nenhum nome revelado ainda.</span>
       </div>
     </section>
   </main>
 
   <!-- Rodapé discreto -->
-  <footer class="w-full max-w-2xl flex items-center justify-between text-xs text-gray-500 px-1">
-    <span id="statusText">Pronto para sorteio automático</span>
-    <button id="helpBtn" class="w-6 h-6 rounded-full border border-white/15 text-gray-400 hover:text-white flex items-center justify-center">
+  <footer class="w-full max-w-xl flex items-center justify-between text-xs text-slate-500 px-1">
+    <span>Para ao concluir o último</span>
+    <button id="helpBtn" class="w-6 h-6 rounded-full border border-white/15 text-slate-400 hover:text-white flex items-center justify-center">
       ?
     </button>
   </footer>
@@ -125,10 +152,10 @@
         <button id="closeListBtn" class="text-gray-400 hover:text-white text-xl leading-none">✕</button>
       </div>
       <textarea id="namesTextarea" rows="12"
-        class="w-full rounded-xl bg-[#0c0f1d] border border-white/15 p-3 text-sm text-gray-100 focus:outline-none focus:border-indigo-500"></textarea>
+        class="w-full rounded-xl bg-[#0c0f1d] border border-white/15 p-3 text-sm text-gray-100 focus:outline-none focus:border-amber-400"></textarea>
       <div class="flex gap-2">
         <button id="saveNamesBtn"
-          class="flex-1 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm transition">
+          class="flex-1 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm transition">
           Salvar e Aplicar
         </button>
       </div>
@@ -142,9 +169,9 @@
         <h3 class="text-base font-bold text-white">Atalhos</h3>
         <button id="closeHelpBtn" class="text-gray-400 hover:text-white text-lg">✕</button>
       </div>
-      <p><code class="text-indigo-300">Nome,1</code> — 1º lugar (e assim por diante)</p>
-      <p><code class="text-indigo-300">Nome,</code> — próximo giro</p>
-      <p><code class="text-indigo-300">Nome.</code> — último lugar</p>
+      <p><code class="text-amber-300">Nome,1</code> — 1º lugar (e assim por diante)</p>
+      <p><code class="text-amber-300">Nome,</code> — próximo giro</p>
+      <p><code class="text-amber-300">Nome.</code> — último lugar</p>
     </div>
   </div>
 
@@ -172,11 +199,11 @@
     ].join("\n");
 
     const COLORS = [
-      "#ef4444", "#f97316", "#eab308", "#22c55e", "#06b6d4",
+      "#e11d48", "#f97316", "#eab308", "#10b981", "#06b6d4",
       "#3b82f6", "#8b5cf6", "#ec4899", "#14b8a6", "#6366f1"
     ];
 
-    const PAUSE_BETWEEN_SPINS_MS = 1600;
+    const PAUSE_BETWEEN_SPINS_MS = 1650;
 
     let rawEntries = [];
     let activeEntries = [];
@@ -188,9 +215,14 @@
     let soundEnabled = true;
     let audioReady = false;
     let lastTickIndex = -1;
+    let particles = [];
+    let confettiFrameId = null;
 
     const canvas = document.getElementById("wheelCanvas");
     const ctx = canvas.getContext("2d");
+    const confettiCanvas = document.getElementById("confettiCanvas");
+    const cctx = confettiCanvas.getContext("2d");
+    const pointerEl = document.getElementById("pointerEl");
     const spinBtn = document.getElementById("spinBtn");
     const centerSpinBtn = document.getElementById("centerSpinBtn");
     const removeWinnerCheckbox = document.getElementById("removeWinnerCheckbox");
@@ -198,6 +230,7 @@
     const remainingBadge = document.getElementById("remainingBadge");
     const namesTextarea = document.getElementById("namesTextarea");
     const liveWinnerName = document.getElementById("liveWinnerName");
+    const liveSubtitle = document.getElementById("liveSubtitle");
     const statusText = document.getElementById("statusText");
 
     function parseEntries(text) {
@@ -229,13 +262,13 @@
 
     function updateControls() {
       if (autoModeActive) {
-        spinBtn.textContent = "⏹ Parar Sorteio Automático";
-        centerSpinBtn.textContent = "PARAR";
+        spinBtn.textContent = "❚❚ Pausar Maratona";
+        centerSpinBtn.textContent = "❚❚";
         spinBtn.disabled = false;
         centerSpinBtn.disabled = false;
       } else {
-        spinBtn.textContent = "▶ Sorteio Automático";
-        centerSpinBtn.textContent = "AUTO";
+        spinBtn.textContent = "✦ Iniciar Maratona";
+        centerSpinBtn.textContent = "▶";
         spinBtn.disabled = activeEntries.length === 0 || isSpinning;
         centerSpinBtn.disabled = activeEntries.length === 0 || isSpinning;
       }
@@ -252,13 +285,14 @@
     }
 
     function loadList(text) {
-      stopAutoMode("Pronto para sorteio automático");
+      stopAutoMode("Modo contínuo até o último nome");
       namesTextarea.value = text;
       rawEntries = parseEntries(text);
       activeEntries = [...rawEntries];
       history = [];
       currentAngle = 0;
       liveWinnerName.textContent = "—";
+      liveSubtitle.textContent = "Aguardando largada";
       renderHistory();
       drawWheel();
       updateControls();
@@ -274,15 +308,15 @@
       ctx.clearRect(0, 0, w, h);
 
       if (activeEntries.length === 0) {
-        ctx.fillStyle = "#1e243b";
+        ctx.fillStyle = "#161b30";
         ctx.beginPath();
         ctx.arc(cx, cy, radius, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = "#9ca3af";
-        ctx.font = "600 18px system-ui";
+        ctx.fillStyle = "#cbd5e1";
+        ctx.font = "700 18px system-ui";
         ctx.textAlign = "center";
-        ctx.fillText("Sorteio concluído", cx, cy + 6);
-        remainingBadge.textContent = "0 restantes";
+        ctx.fillText("Maratona encerrada", cx, cy + 6);
+        remainingBadge.textContent = "0 na pista";
         return;
       }
 
@@ -299,7 +333,7 @@
         ctx.fillStyle = COLORS[i % COLORS.length];
         ctx.fill();
         ctx.lineWidth = 2;
-        ctx.strokeStyle = "rgba(11, 13, 23, 0.55)";
+        ctx.strokeStyle = "rgba(7, 9, 19, 0.65)";
         ctx.stroke();
 
         ctx.save();
@@ -307,14 +341,65 @@
         ctx.rotate(startAngle + sliceAngle / 2);
         ctx.textAlign = "right";
         ctx.fillStyle = "#ffffff";
-        ctx.font = "700 15px system-ui";
-        ctx.shadowColor = "rgba(0,0,0,0.45)";
+        ctx.font = "800 15px system-ui";
+        ctx.shadowColor = "rgba(0,0,0,0.5)";
         ctx.shadowBlur = 4;
         ctx.fillText(entry.label, radius - 18, 5);
         ctx.restore();
       });
 
-      remainingBadge.textContent = `${activeEntries.length} restantes`;
+      remainingBadge.textContent = `${activeEntries.length} na pista`;
+    }
+
+    function kickPointer() {
+      pointerEl.style.transform = "rotate(-22deg)";
+      setTimeout(() => {
+        pointerEl.style.transform = "rotate(0deg)";
+      }, 75);
+    }
+
+    function burstConfetti() {
+      const cx = confettiCanvas.width / 2;
+      const cy = confettiCanvas.height / 2;
+      const palette = ["#fbbf24", "#f43f5e", "#38bdf8", "#a78bfa", "#34d399"];
+      particles = Array.from({ length: 34 }, () => {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 2.2 + Math.random() * 5.2;
+        return {
+          x: cx,
+          y: cy,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 1.2,
+          size: 4 + Math.random() * 5,
+          color: palette[Math.floor(Math.random() * palette.length)],
+          life: 1
+        };
+      });
+
+      if (confettiFrameId) cancelAnimationFrame(confettiFrameId);
+
+      function step() {
+        cctx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+        let alive = false;
+        for (const p of particles) {
+          if (p.life <= 0) continue;
+          alive = true;
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vy += 0.14;
+          p.life -= 0.025;
+          cctx.globalAlpha = Math.max(p.life, 0);
+          cctx.fillStyle = p.color;
+          cctx.fillRect(p.x, p.y, p.size, p.size * 0.7);
+        }
+        cctx.globalAlpha = 1;
+        if (alive) {
+          confettiFrameId = requestAnimationFrame(step);
+        } else {
+          cctx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+        }
+      }
+      confettiFrameId = requestAnimationFrame(step);
     }
 
     function pickTargetIndex() {
@@ -384,7 +469,9 @@
       const startTime = performance.now();
       lastTickIndex = -1;
 
-      statusText.textContent = `Sorteando (${history.length + 1}º)...`;
+      const roundNumber = history.length + 1;
+      statusText.textContent = `Rodada ${roundNumber} em andamento...`;
+      liveSubtitle.textContent = `Girando para o ${roundNumber}º nome`;
 
       function animate(now) {
         const elapsed = now - startTime;
@@ -396,6 +483,7 @@
         const currentSlice = Math.floor((((pointerAngle - currentAngle) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) / sliceAngle);
         if (currentSlice !== lastTickIndex) {
           lastTickIndex = currentSlice;
+          kickPointer();
           playTick();
         }
 
@@ -406,7 +494,9 @@
         } else {
           const winner = activeEntries[targetIndex];
           history.push(winner.label);
-          liveWinnerName.textContent = `${history.length}º — ${winner.label}`;
+          liveSubtitle.textContent = `${history.length}º revelado`;
+          liveWinnerName.textContent = winner.label;
+          burstConfetti();
 
           const wasLastRemaining = activeEntries.length === 1;
           if (removeWinnerCheckbox.checked) {
@@ -429,20 +519,19 @@
       if (!autoModeActive) return;
 
       if (activeEntries.length === 0) {
-        stopAutoMode("Todos os nomes foram sorteados");
+        stopAutoMode("Todos os nomes foram revelados");
         return;
       }
 
       spinSingleRound(({ wasLastRemaining }) => {
         if (!autoModeActive) return;
 
-        // Se a remoção estiver ativa, para após sortear o último nome restante
         if (removeWinnerCheckbox.checked && (wasLastRemaining || activeEntries.length === 0)) {
-          stopAutoMode("Sorteio concluído (último nome sorteado)");
+          stopAutoMode("Maratona concluída (último nome revelado)");
           return;
         }
 
-        statusText.textContent = "Próxima rodada em instantes...";
+        statusText.textContent = "Próximo giro em instantes...";
         autoTimerId = setTimeout(() => {
           runAutoLoop();
         }, PAUSE_BETWEEN_SPINS_MS);
@@ -450,75 +539,4 @@
     }
 
     function toggleAutoSpin() {
-      if (autoModeActive) {
-        stopAutoMode("Sorteio automático pausado");
-        return;
-      }
-      if (activeEntries.length === 0 || isSpinning) return;
-
-      autoModeActive = true;
-      updateControls();
-      runAutoLoop();
-    }
-
-    function renderHistory() {
-      historyList.innerHTML = "";
-      if (history.length === 0) {
-        historyList.innerHTML = '<span id="emptyHistoryText">Nenhum sorteio realizado ainda.</span>';
-        return;
-      }
-      history.forEach((name, idx) => {
-        const chip = document.createElement("span");
-        chip.className = "px-3 py-1 rounded-full bg-white/10 text-white text-xs font-medium border border-white/10";
-        chip.textContent = `${idx + 1}. ${name}`;
-        historyList.appendChild(chip);
-      });
-    }
-
-    document.getElementById("openListBtn").addEventListener("click", () => {
-      const modal = document.getElementById("listModal");
-      modal.classList.remove("hidden");
-      modal.classList.add("flex");
-    });
-
-    document.getElementById("closeListBtn").addEventListener("click", () => {
-      const modal = document.getElementById("listModal");
-      modal.classList.add("hidden");
-      modal.classList.remove("flex");
-    });
-
-    document.getElementById("saveNamesBtn").addEventListener("click", () => {
-      loadList(namesTextarea.value);
-      const modal = document.getElementById("listModal");
-      modal.classList.add("hidden");
-      modal.classList.remove("flex");
-    });
-
-    document.getElementById("helpBtn").addEventListener("click", () => {
-      const modal = document.getElementById("helpModal");
-      modal.classList.remove("hidden");
-      modal.classList.add("flex");
-    });
-
-    document.getElementById("closeHelpBtn").addEventListener("click", () => {
-      const modal = document.getElementById("helpModal");
-      modal.classList.add("hidden");
-      modal.classList.remove("flex");
-    });
-
-    document.getElementById("resetBtn").addEventListener("click", () => {
-      loadList(namesTextarea.value || DEFAULT_RAW_LIST);
-    });
-
-    document.getElementById("toggleSoundBtn").addEventListener("click", (e) => {
-      soundEnabled = !soundEnabled;
-      e.currentTarget.textContent = soundEnabled ? "🔊" : "🔇";
-    });
-
-    spinBtn.addEventListener("click", toggleAutoSpin);
-    centerSpinBtn.addEventListener("click", toggleAutoSpin);
-
-    loadList(DEFAULT_RAW_LIST);
-  </script>
-</body>
-</html>
+      if (auto
