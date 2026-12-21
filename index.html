@@ -72,15 +72,21 @@
 
       <button id="centerSpinBtn"
         class="absolute z-10 w-20 h-20 rounded-full bg-[#181c30] hover:bg-[#222844] text-white font-bold text-sm tracking-wider border-4 border-white/20 shadow-xl transition active:scale-95">
-        GIRAR
+        AUTO
       </button>
     </div>
 
     <!-- Botão principal -->
     <button id="spinBtn"
       class="w-full py-4 rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-semibold text-lg shadow-lg shadow-indigo-900/40 transition active:scale-[0.99] disabled:opacity-50">
-      ▶ Girar Roleta
+      ▶ Sorteio Automático
     </button>
+
+    <!-- Destaque do último sorteado (sem travar a tela) -->
+    <div id="liveWinnerBanner" class="w-full bg-[#181e38] border border-indigo-400/40 rounded-2xl px-4 py-3 flex items-center justify-between">
+      <span class="text-xs uppercase tracking-widest text-indigo-300">Último sorteado</span>
+      <span id="liveWinnerName" class="text-xl font-extrabold text-white">—</span>
+    </div>
 
     <!-- Opção de remover -->
     <label class="w-full flex items-center gap-3 bg-[#13172a] border border-white/10 rounded-xl px-4 py-3 cursor-pointer select-none">
@@ -105,23 +111,11 @@
 
   <!-- Rodapé discreto -->
   <footer class="w-full max-w-2xl flex items-center justify-between text-xs text-gray-500 px-1">
-    <span>Roleta interativa</span>
+    <span id="statusText">Pronto para sorteio automático</span>
     <button id="helpBtn" class="w-6 h-6 rounded-full border border-white/15 text-gray-400 hover:text-white flex items-center justify-center">
       ?
     </button>
   </footer>
-
-  <!-- Modal de Vencedor -->
-  <div id="winnerModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
-    <div class="pop-in w-full max-w-sm bg-[#151a30] border border-indigo-400/40 rounded-3xl p-6 text-center shadow-2xl">
-      <div class="text-xs uppercase tracking-widest text-indigo-300 mb-2">Sorteado</div>
-      <div id="winnerName" class="text-3xl font-extrabold text-white mb-6"></div>
-      <button id="closeWinnerBtn"
-        class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold transition">
-        Continuar
-      </button>
-    </div>
-  </div>
 
   <!-- Modal Oculto de Participantes -->
   <div id="listModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
@@ -155,7 +149,7 @@
   </div>
 
   <script>
-    // Nova ordem:
+    // Ordem atual:
     // 1. Marcelo, 2. David, 3. Valéria, 4. Ariadna, 5. Marlene, 6. Grazielle,
     // 7. Rafaela, 8. Fátima, 9. Glayce, 10. Patrícia, 11. Geraldo, 12. Lucas,
     // 13. Rafaela, 14. Davila, 15. Ariadna
@@ -182,11 +176,15 @@
       "#3b82f6", "#8b5cf6", "#ec4899", "#14b8a6", "#6366f1"
     ];
 
+    const PAUSE_BETWEEN_SPINS_MS = 1600;
+
     let rawEntries = [];
     let activeEntries = [];
     let history = [];
     let currentAngle = 0;
     let isSpinning = false;
+    let autoModeActive = false;
+    let autoTimerId = null;
     let soundEnabled = true;
     let audioReady = false;
     let lastTickIndex = -1;
@@ -199,6 +197,8 @@
     const historyList = document.getElementById("historyList");
     const remainingBadge = document.getElementById("remainingBadge");
     const namesTextarea = document.getElementById("namesTextarea");
+    const liveWinnerName = document.getElementById("liveWinnerName");
+    const statusText = document.getElementById("statusText");
 
     function parseEntries(text) {
       return text
@@ -227,14 +227,41 @@
         });
     }
 
+    function updateControls() {
+      if (autoModeActive) {
+        spinBtn.textContent = "⏹ Parar Sorteio Automático";
+        centerSpinBtn.textContent = "PARAR";
+        spinBtn.disabled = false;
+        centerSpinBtn.disabled = false;
+      } else {
+        spinBtn.textContent = "▶ Sorteio Automático";
+        centerSpinBtn.textContent = "AUTO";
+        spinBtn.disabled = activeEntries.length === 0 || isSpinning;
+        centerSpinBtn.disabled = activeEntries.length === 0 || isSpinning;
+      }
+    }
+
+    function stopAutoMode(reasonText) {
+      autoModeActive = false;
+      if (autoTimerId !== null) {
+        clearTimeout(autoTimerId);
+        autoTimerId = null;
+      }
+      if (reasonText) statusText.textContent = reasonText;
+      updateControls();
+    }
+
     function loadList(text) {
+      stopAutoMode("Pronto para sorteio automático");
       namesTextarea.value = text;
       rawEntries = parseEntries(text);
       activeEntries = [...rawEntries];
       history = [];
       currentAngle = 0;
+      liveWinnerName.textContent = "—";
       renderHistory();
       drawWheel();
+      updateControls();
     }
 
     function drawWheel() {
@@ -254,7 +281,7 @@
         ctx.fillStyle = "#9ca3af";
         ctx.font = "600 18px system-ui";
         ctx.textAlign = "center";
-        ctx.fillText("Sem nomes restantes", cx, cy + 6);
+        ctx.fillText("Sorteio concluído", cx, cy + 6);
         remainingBadge.textContent = "0 restantes";
         return;
       }
@@ -333,11 +360,10 @@
       } catch (_) {}
     }
 
-    function spinWheel() {
+    function spinSingleRound(onComplete) {
       if (isSpinning || activeEntries.length === 0) return;
       isSpinning = true;
-      spinBtn.disabled = true;
-      centerSpinBtn.disabled = true;
+      updateControls();
 
       const targetIndex = pickTargetIndex();
       const sliceAngle = (Math.PI * 2) / activeEntries.length;
@@ -351,12 +377,14 @@
       let delta = desiredMod - normalizedCurrent;
       if (delta < 0) delta += Math.PI * 2;
 
-      const extraSpins = 6 + Math.floor(Math.random() * 3);
+      const extraSpins = 5 + Math.floor(Math.random() * 2);
       const totalDelta = extraSpins * Math.PI * 2 + delta;
       const startAngle = currentAngle;
-      const duration = 4200;
+      const duration = 3400;
       const startTime = performance.now();
       lastTickIndex = -1;
+
+      statusText.textContent = `Sorteando (${history.length + 1}º)...`;
 
       function animate(now) {
         const elapsed = now - startTime;
@@ -378,22 +406,59 @@
         } else {
           const winner = activeEntries[targetIndex];
           history.push(winner.label);
+          liveWinnerName.textContent = `${history.length}º — ${winner.label}`;
 
+          const wasLastRemaining = activeEntries.length === 1;
           if (removeWinnerCheckbox.checked) {
             activeEntries.splice(targetIndex, 1);
           }
 
           renderHistory();
           drawWheel();
-          showWinnerModal(winner.label);
-
           isSpinning = false;
-          spinBtn.disabled = activeEntries.length === 0;
-          centerSpinBtn.disabled = activeEntries.length === 0;
+          updateControls();
+
+          if (onComplete) onComplete({ winner, wasLastRemaining });
         }
       }
 
       requestAnimationFrame(animate);
+    }
+
+    function runAutoLoop() {
+      if (!autoModeActive) return;
+
+      if (activeEntries.length === 0) {
+        stopAutoMode("Todos os nomes foram sorteados");
+        return;
+      }
+
+      spinSingleRound(({ wasLastRemaining }) => {
+        if (!autoModeActive) return;
+
+        // Se a remoção estiver ativa, para após sortear o último nome restante
+        if (removeWinnerCheckbox.checked && (wasLastRemaining || activeEntries.length === 0)) {
+          stopAutoMode("Sorteio concluído (último nome sorteado)");
+          return;
+        }
+
+        statusText.textContent = "Próxima rodada em instantes...";
+        autoTimerId = setTimeout(() => {
+          runAutoLoop();
+        }, PAUSE_BETWEEN_SPINS_MS);
+      });
+    }
+
+    function toggleAutoSpin() {
+      if (autoModeActive) {
+        stopAutoMode("Sorteio automático pausado");
+        return;
+      }
+      if (activeEntries.length === 0 || isSpinning) return;
+
+      autoModeActive = true;
+      updateControls();
+      runAutoLoop();
     }
 
     function renderHistory() {
@@ -409,19 +474,6 @@
         historyList.appendChild(chip);
       });
     }
-
-    function showWinnerModal(name) {
-      document.getElementById("winnerName").textContent = name;
-      const modal = document.getElementById("winnerModal");
-      modal.classList.remove("hidden");
-      modal.classList.add("flex");
-    }
-
-    document.getElementById("closeWinnerBtn").addEventListener("click", () => {
-      const modal = document.getElementById("winnerModal");
-      modal.classList.add("hidden");
-      modal.classList.remove("flex");
-    });
 
     document.getElementById("openListBtn").addEventListener("click", () => {
       const modal = document.getElementById("listModal");
@@ -463,8 +515,8 @@
       e.currentTarget.textContent = soundEnabled ? "🔊" : "🔇";
     });
 
-    spinBtn.addEventListener("click", spinWheel);
-    centerSpinBtn.addEventListener("click", spinWheel);
+    spinBtn.addEventListener("click", toggleAutoSpin);
+    centerSpinBtn.addEventListener("click", toggleAutoSpin);
 
     loadList(DEFAULT_RAW_LIST);
   </script>
